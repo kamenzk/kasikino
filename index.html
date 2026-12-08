@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0a12">
+  <meta name="description" content="Lumen Slots — браузерный видеослот 5×3 на виртуальные монеты. Без реальных ставок и вывода.">
+  <title>Lumen Slots — игра на виртуальные монеты</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23120f1e'/%3E%3Cpath d='M32 8c2 12 10 20 22 24-12 4-20 12-22 24-2-12-10-20-22-24 12-4 20-12 22-24z' fill='%23f5c56b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true">
+    <div class="bg__orb bg__orb--violet"></div>
+    <div class="bg__orb bg__orb--emerald"></div>
+    <div class="bg__orb bg__orb--gold"></div>
+    <div class="bg__grain"></div>
+  </div>
+
+  <main class="app" id="app">
+    <header class="topbar glass">
+      <div class="brand" aria-label="Lumen Slots">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><path d="M16 3c1 7 6 12 13 13-7 1-12 6-13 13-1-7-6-12-13-13 7-1 12-6 13-13z" fill="currentColor"/></svg>
+        </span>
+        <span class="brand__text">LUMEN<small>SLOTS</small></span>
+      </div>
+      <div class="topbar__right">
+        <div class="balance" title="Баланс виртуальных монет">
+          <svg class="balance__coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#f5c56b"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#8a5a12" stroke-width="1.4"/><path d="M12 8.2l1.1 2.6 2.7.2-2.1 1.8.7 2.7-2.4-1.5-2.4 1.5.7-2.7-2.1-1.8 2.7-.2z" fill="#8a5a12"/></svg>
+          <span id="balance">10 000</span>
+        </div>
+        <button class="icon-btn" id="soundBtn" type="button" aria-label="Звук" aria-pressed="true">
+          <span class="sound-on" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></span>
+          <span class="sound-off" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        </button>
+        <button class="icon-btn" id="settingsBtn" type="button" aria-label="Настройки">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <p class="sr-only" id="announcer" aria-live="polite" aria-atomic="true"></p>
+
+    <p class="legal" role="note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 12l2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      Игра на виртуальные монеты. Без реальных ставок и вывода.
+    </p>
+
+    <section class="machine glass" id="machine" aria-label="Игровой автомат">
+      <div class="machine__head">
+        <div class="fs-badge" id="fsBadge" hidden>
+          <span class="fs-badge__dot" aria-hidden="true"></span>
+          <span>ФРИСПИНЫ <b id="fsCount">10</b></span>
+          <span class="fs-badge__x">×2</span>
+        </div>
+        <div class="win-display">
+          <span class="win-display__label" id="winLabel">Готов к вращению</span>
+          <strong class="win-display__value" id="winText"></strong>
+        </div>
+        <button class="icon-btn icon-btn--ghost" id="paytableBtn" type="button" aria-label="Таблица выплат">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+
+      <div class="reels" id="reels" aria-label="Барабаны 5 на 3" role="group"></div>
+
+      <div class="line-feed" id="winLines" aria-hidden="true"></div>
+    </section>
+
+    <section class="controls glass" aria-label="Ставка и управление">
+      <div class="bet-row">
+        <button class="round-btn" id="betDown" type="button" aria-label="Уменьшить ставку">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+        <div class="bet-readout">
+          <span class="bet-readout__label">Ставка на линию</span>
+          <strong class="bet-readout__value" id="betLine">10</strong>
+          <span class="bet-readout__total">всего <b id="betTotal">200</b> монет · 20 линий</span>
+        </div>
+        <button class="round-btn" id="betUp" type="button" aria-label="Увеличить ставку">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="quick-bets" id="quickBets" role="group" aria-label="Быстрый выбор ставки">
+        <button type="button" data-bet-index="0">1</button>
+        <button type="button" data-bet-index="1">2</button>
+        <button type="button" data-bet-index="2">5</button>
+        <button type="button" data-bet-index="3">10</button>
+        <button type="button" data-bet-index="4">25</button>
+        <button type="button" data-bet-index="5">50</button>
+        <button type="button" data-bet-index="6">100</button>
+      </div>
+
+      <div class="action-row">
+        <button class="pill-btn" id="turboBtn" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="currentColor"/></svg>
+          Турбо
+        </button>
+        <button class="spin-btn" id="spinBtn" type="button" aria-label="Сделать спин">
+          <span class="spin-btn__ring" aria-hidden="true"></span>
+          <span class="spin-btn__label" id="spinLabel">SPIN</span>
+          <span class="spin-btn__hint" id="spinHint">Space</span>
+        </button>
+        <button class="pill-btn" id="autoBtn" type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 5v6h-6"/></svg>
+          <span id="autoLabel">Авто</span>
+        </button>
+      </div>
+
+      <div class="auto-panel" id="autoPanel" hidden>
+        <span class="auto-panel__label">Автоспины:</span>
+        <button type="button" data-auto="10">10</button>
+        <button type="button" data-auto="25">25</button>
+        <button type="button" data-auto="50">50</button>
+        <button type="button" data-auto="100">100</button>
+      </div>
+
+      <div class="extra-row">
+        <button class="ghost-btn ghost-btn--gold" id="gambleBtn" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z" fill="currentColor"/></svg>
+          Гэмбл
+        </button>
+        <button class="ghost-btn ghost-btn--emerald" id="dailyBtn" type="button" hidden>Бонус дня +2000</button>
+        <button class="ghost-btn" id="historyBtn" type="button" aria-expanded="false" aria-controls="historyPanel">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9 9 0 00-7.5 4"/><path d="M3 4v4h4M12 8v4l3 2"/></svg>
+          История
+        </button>
+        <button class="ghost-btn" id="statsBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+          Статистика
+        </button>
+      </div>
+    </section>
+
+    <section class="history glass" id="historyPanel" hidden aria-label="История спинов">
+      <header class="history__head">
+        <h2>Последние 20 спинов</h2>
+        <button class="icon-btn icon-btn--ghost" id="historyClose" type="button" aria-label="Свернуть историю">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <ol class="history__list" id="historyList"></ol>
+      <p class="history__empty" id="historyEmpty">Пока ни одного спина.</p>
+    </section>
+
+    <footer class="footer">
+      <span>Виртуальные монеты · без покупок и вывода</span>
+      <span class="footer__dot" aria-hidden="true"></span>
+      <span>v1.0</span>
+    </footer>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="particles" id="particles" aria-hidden="true"></div>
+
+  <div class="win-banner" id="winBanner" hidden aria-hidden="true">
+    <span class="win-banner__tier" id="winTier">BIG WIN</span>
+    <span class="win-banner__amount" id="winAmount">0</span>
+  </div>
+
+  <!-- Paytable -->
+  <div class="overlay" id="paytableOverlay" hidden>
+    <div class="overlay__backdrop" data-close></div>
+    <section class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="paytableTitle">
+      <header class="sheet__head">
+        <h2 id="paytableTitle">Таблица выплат</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="sheet__body" id="paytableBody"></div>
+    </section>
+  </div>
+
+  <!-- Stats -->
+  <div class="overlay" id="statsOverlay" hidden>
+    <div class="overlay__backdrop" data-close></div>
+    <section class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+      <header class="sheet__head">
+        <h2 id="statsTitle">Статистика</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="sheet__body">
+        <div class="stats-grid" id="statsBody"></div>
+        <p class="sheet__note">RTP считается честно: выиграно ÷ поставлено. Фриспины добавляют выигрыш без дополнительной ставки, поэтому на короткой дистанции RTP может быть выше 100%.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Settings -->
+  <div class="overlay" id="settingsOverlay" hidden>
+    <div class="overlay__backdrop" data-close></div>
+    <section class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="sheet__head">
+        <h2 id="settingsTitle">Настройки</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="sheet__body settings">
+        <label class="setting">
+          <span class="setting__text"><b>Громкость</b><small>Только синтезированные звуки</small></span>
+          <span class="setting__control setting__control--range">
+            <input type="range" id="setVolume" min="0" max="100" step="1" value="70" aria-label="Громкость">
+          </span>
+        </label>
+        <label class="setting">
+          <span class="setting__text"><b>Без звука</b><small>Быстрое отключение всех звуков</small></span>
+          <span class="setting__control"><input type="checkbox" id="setMute" class="switch"></span>
+        </label>
+        <label class="setting">
+          <span class="setting__text"><b>Фоновый гул</b><small>Тихий эмбиент, по умолчанию выключен</small></span>
+          <span class="setting__control"><input type="checkbox" id="setHum" class="switch"></span>
+        </label>
+        <label class="setting">
+          <span class="setting__text"><b>Турбо-режим</b><small>Короткая анимация вращения</small></span>
+          <span class="setting__control"><input type="checkbox" id="setTurbo" class="switch"></span>
+        </label>
+        <label class="setting">
+          <span class="setting__text"><b>Тема</b><small>Тёмная или светлая</small></span>
+          <span class="setting__control">
+            <select id="setTheme" class="select">
+              <option value="dark">Тёмная</option>
+              <option value="light">Светлая</option>
+            </select>
+          </span>
+        </label>
+        <div class="setting setting--danger">
+          <span class="setting__text"><b>Сброс прогресса</b><small>Баланс, история и статистика вернутся к началу</small></span>
+          <span class="setting__control">
+            <button class="danger-btn" id="resetBtn" type="button">Сбросить</button>
+          </span>
+        </div>
+        <div class="reset-confirm" id="resetConfirm" hidden>
+          <p>Точно сбросить? Это действие нельзя отменить.</p>
+          <div class="reset-confirm__actions">
+            <button class="ghost-btn" id="resetCancel" type="button">Отмена</button>
+            <button class="danger-btn" id="resetConfirmBtn" type="button">Да, сбросить</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Gamble -->
+  <div class="overlay" id="gambleOverlay" hidden>
+    <div class="overlay__backdrop"></div>
+    <section class="sheet sheet--gamble glass" role="dialog" aria-modal="true" aria-labelledby="gambleTitle">
+      <header class="sheet__head">
+        <h2 id="gambleTitle">Гэмбл</h2>
+        <button class="icon-btn" type="button" id="gambleClose" aria-label="Забрать и закрыть">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="sheet__body">
+        <p class="gamble__hint">Угадай цвет карты. 50/50. До 5 удвоений.</p>
+        <div class="gamble__amount" id="gambleAmount">0</div>
+        <div class="gamble__steps" id="gambleSteps" aria-label="Шаги удвоения"></div>
+        <div class="gamble__result" id="gambleResult" aria-live="polite"></div>
+        <div class="gamble__choices">
+          <button class="card-btn card-btn--red" type="button" data-color="red">
+            <span class="card-btn__suit" aria-hidden="true">♥</span>
+            Красное
+          </button>
+          <button class="card-btn card-btn--black" type="button" data-color="black">
+            <span class="card-btn__suit" aria-hidden="true">♠</span>
+            Чёрное
+          </button>
+        </div>
+        <button class="collect-btn" id="gambleCollect" type="button">Забрать <b id="gambleCollectAmount"></b></button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Free spins summary -->
+  <div class="overlay" id="fsOverlay" hidden>
+    <div class="overlay__backdrop"></div>
+    <section class="sheet sheet--center glass" role="dialog" aria-modal="true" aria-labelledby="fsTitle">
+      <header class="sheet__head">
+        <h2 id="fsTitle">Фриспины завершены</h2>
+      </header>
+      <div class="sheet__body fs-summary">
+        <span class="fs-summary__spark" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M32 4c2 14 12 24 28 28-16 4-26 14-28 28-2-14-12-24-28-28 16-4 26-14 28-28z" fill="currentColor"/></svg>
+        </span>
+        <p>Твой выигрыш во фриспинах</p>
+        <strong class="fs-summary__amount" id="fsSummaryAmount">0</strong>
+        <button class="collect-btn" id="fsContinue" type="button">Продолжить</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="rng.js"></script>
+  <script src="state.js"></script>
+  <script src="math.js"></script>
+  <script src="bonus.js"></script>
+  <script src="audio.js"></script>
+  <script src="reels.js"></script>
+  <script src="ui.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
