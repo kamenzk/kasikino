@@ -26,6 +26,7 @@
   }
 
   function unlock() {
+    if (!ctx && navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     const c = ensure();
     if (c && c.state === 'suspended') c.resume();
     if (humWanted && !muted) setHum(true);

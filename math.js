@@ -5,18 +5,21 @@
   'use strict';
   const Slots = (window.Slots = window.Slots || {});
 
-  const SYMBOLS = ['seven', 'diamond', 'bell', 'bar', 'cherry', 'lemon', 'plum', 'wild', 'scatter'];
-  const PAY_SYMBOLS = ['seven', 'diamond', 'bell', 'bar', 'cherry', 'lemon', 'plum', 'wild'];
+  const PAY_SYMBOLS = ['crown', 'seven', 'diamond', 'bell', 'bar', 'cherry', 'lemon', 'clover', 'plum', 'wild'];
+  const SYMBOLS = [...PAY_SYMBOLS, 'scatter'];
+  const MINI_WIN_X = 100;
 
   // Выплаты на линию в единицах «ставка на линию».
   const PAYTABLE = {
-    seven: { 3: 54, 4: 220, 5: 860 },
+    crown: { 3: 120, 4: 500, 5: 2000 },
+    seven: { 3: 54, 4: 220, 5: 780 },
     diamond: { 3: 34, 4: 112, 5: 420 },
     bell: { 3: 22, 4: 78, 5: 320 },
     bar: { 3: 17, 4: 50, 5: 195 },
     cherry: { 3: 15, 4: 40, 5: 128 },
     lemon: { 3: 11, 4: 27, 5: 78 },
-    plum: { 3: 8, 4: 22, 5: 62 },
+    clover: { 3: 6, 4: 16, 5: 48 },
+    plum: { 3: 5, 4: 13, 5: 40 },
     wild: { 3: 70, 4: 280, 5: 1700 },
   };
 
@@ -47,19 +50,19 @@
     [2, 0, 2, 0, 2],
   ];
 
-  // Ленты по 50 позиций (5 барабанов). Окно = 3 подряд с заворотом.
+  // Ленты по 50 позиций; Scatter разнесены, чтобы не выпадать дважды в одном окне.
   const STRIPS = [
-    ['cherry', 'lemon', 'bar', 'lemon', 'bar', 'wild', 'bar', 'bar', 'lemon', 'lemon', 'plum', 'plum', 'lemon', 'bell', 'seven', 'plum', 'cherry', 'bar', 'cherry', 'plum', 'plum', 'cherry', 'scatter', 'bell', 'plum', 'cherry', 'lemon', 'seven', 'plum', 'cherry', 'plum', 'bar', 'plum', 'lemon', 'lemon', 'bell', 'diamond', 'bar', 'lemon', 'plum', 'plum', 'cherry', 'bell', 'lemon', 'diamond', 'diamond', 'plum', 'cherry', 'bell', 'cherry'],
-    ['diamond', 'bar', 'cherry', 'plum', 'plum', 'plum', 'lemon', 'seven', 'seven', 'scatter', 'cherry', 'bar', 'diamond', 'bell', 'cherry', 'plum', 'wild', 'plum', 'lemon', 'lemon', 'cherry', 'bell', 'bell', 'lemon', 'bar', 'diamond', 'bar', 'seven', 'diamond', 'cherry', 'bar', 'bell', 'bell', 'bar', 'scatter', 'plum', 'cherry', 'bar', 'cherry', 'lemon', 'lemon', 'bell', 'plum', 'seven', 'lemon', 'diamond', 'plum', 'lemon', 'diamond', 'cherry'],
-    ['bar', 'bell', 'seven', 'bar', 'wild', 'bell', 'diamond', 'diamond', 'cherry', 'diamond', 'scatter', 'plum', 'wild', 'diamond', 'bar', 'diamond', 'plum', 'seven', 'bar', 'bell', 'diamond', 'seven', 'lemon', 'diamond', 'cherry', 'seven', 'cherry', 'diamond', 'lemon', 'lemon', 'plum', 'cherry', 'plum', 'seven', 'bell', 'bar', 'bell', 'bar', 'lemon', 'bell', 'seven', 'plum', 'cherry', 'bell', 'seven', 'seven', 'bar', 'lemon', 'cherry', 'lemon'],
-    ['plum', 'diamond', 'wild', 'lemon', 'bar', 'seven', 'cherry', 'seven', 'lemon', 'seven', 'bar', 'seven', 'seven', 'bell', 'lemon', 'seven', 'seven', 'cherry', 'diamond', 'plum', 'lemon', 'bell', 'cherry', 'diamond', 'diamond', 'bar', 'bell', 'bell', 'bar', 'bar', 'plum', 'seven', 'seven', 'bell', 'bell', 'cherry', 'bar', 'scatter', 'plum', 'bell', 'diamond', 'scatter', 'lemon', 'cherry', 'seven', 'wild', 'plum', 'diamond', 'seven', 'diamond'],
-    ['plum', 'wild', 'cherry', 'lemon', 'cherry', 'seven', 'diamond', 'bar', 'scatter', 'diamond', 'seven', 'bar', 'diamond', 'bell', 'diamond', 'bell', 'cherry', 'seven', 'bell', 'seven', 'seven', 'plum', 'cherry', 'plum', 'diamond', 'seven', 'bar', 'seven', 'plum', 'seven', 'scatter', 'seven', 'bell', 'cherry', 'wild', 'bar', 'bar', 'lemon', 'seven', 'bar', 'bell', 'lemon', 'bell', 'diamond', 'lemon', 'seven', 'bell', 'lemon', 'diamond', 'seven'],
+    ['plum', 'cherry', 'lemon', 'clover', 'bar', 'cherry', 'diamond', 'clover', 'cherry', 'plum', 'bell', 'cherry', 'lemon', 'plum', 'cherry', 'bar', 'seven', 'lemon', 'lemon', 'scatter', 'plum', 'bell', 'seven', 'cherry', 'plum', 'lemon', 'lemon', 'plum', 'clover', 'wild', 'plum', 'cherry', 'bar', 'clover', 'plum', 'lemon', 'plum', 'bar', 'clover', 'crown', 'cherry', 'diamond', 'plum', 'cherry', 'bell', 'lemon', 'cherry', 'plum', 'bar', 'lemon'],
+    ['bar', 'plum', 'cherry', 'diamond', 'bell', 'clover', 'plum', 'plum', 'seven', 'cherry', 'lemon', 'bar', 'bell', 'lemon', 'plum', 'cherry', 'clover', 'bar', 'lemon', 'crown', 'clover', 'plum', 'bell', 'wild', 'cherry', 'diamond', 'cherry', 'scatter', 'plum', 'lemon', 'cherry', 'bell', 'lemon', 'seven', 'cherry', 'lemon', 'crown', 'diamond', 'bar', 'cherry', 'seven', 'lemon', 'cherry', 'lemon', 'clover', 'plum', 'seven', 'bar', 'lemon', 'diamond'],
+    ['lemon', 'bar', 'bell', 'lemon', 'seven', 'cherry', 'bar', 'plum', 'lemon', 'clover', 'cherry', 'lemon', 'wild', 'diamond', 'plum', 'bell', 'seven', 'crown', 'diamond', 'cherry', 'lemon', 'plum', 'seven', 'bell', 'cherry', 'bell', 'bar', 'bar', 'cherry', 'seven', 'clover', 'cherry', 'lemon', 'crown', 'lemon', 'scatter', 'plum', 'bell', 'diamond', 'plum', 'cherry', 'seven', 'wild', 'clover', 'cherry', 'diamond', 'seven', 'bar', 'diamond', 'clover'],
+    ['seven', 'clover', 'scatter', 'seven', 'cherry', 'bell', 'diamond', 'seven', 'plum', 'bell', 'bar', 'seven', 'lemon', 'clover', 'bell', 'diamond', 'crown', 'scatter', 'diamond', 'bar', 'cherry', 'bell', 'diamond', 'seven', 'bell', 'bar', 'cherry', 'crown', 'seven', 'lemon', 'scatter', 'wild', 'plum', 'bar', 'lemon', 'plum', 'diamond', 'wild', 'seven', 'diamond', 'clover', 'cherry', 'plum', 'lemon', 'crown', 'cherry', 'bell', 'seven', 'bar', 'seven'],
+    ['scatter', 'seven', 'seven', 'cherry', 'clover', 'seven', 'bell', 'seven', 'crown', 'lemon', 'seven', 'diamond', 'scatter', 'seven', 'bar', 'bell', 'wild', 'cherry', 'crown', 'bar', 'wild', 'lemon', 'seven', 'crown', 'bell', 'seven', 'cherry', 'bar', 'bell', 'diamond', 'plum', 'seven', 'diamond', 'clover', 'lemon', 'plum', 'diamond', 'scatter', 'cherry', 'bar', 'diamond', 'plum', 'bar', 'clover', 'diamond', 'lemon', 'cherry', 'crown', 'bell', 'bell'],
   ];
 
   const BET_LEVELS = [1, 2, 5, 10, 25, 50, 100];
   const LINES_COUNT = LINES.length;
   const MAX_WIN_X = 5000;
-  const FREE_SPINS = { award: 10, retrigger: 5, multiplier: 2 };
+  const FREE_SPINS = { award: 10, retrigger: 5, trail: [2, 3, 5], step: 4, stickyReel: 2 };
   const ROWS = 3;
 
   function gridFromStops(stops) {
@@ -74,21 +77,17 @@
   /* Оценка одной линии: непрерывная цепочка слева направо, минимум 3.
      Wild заменяет любой символ, кроме scatter; из возможных трактовок берём лучшую. */
   function evaluateLine(symbols, lineBet) {
-    let best = null;
-    for (const sym of PAY_SYMBOLS) {
-      const pay = PAYTABLE[sym];
-      if (!pay) continue;
-      let count = 0;
-      for (const s of symbols) {
-        if (s === sym || s === 'wild') count++;
-        else break;
-      }
-      if (count >= 3) {
-        const win = pay[count] * lineBet;
-        if (!best || win > best.win) best = { symbol: sym, count, win };
-      }
-    }
-    return best;
+    let wilds = 0;
+    while (symbols[wilds] === 'wild') wilds++;
+    const wild = wilds >= 3 ? { symbol: 'wild', count: wilds, win: PAYTABLE.wild[wilds] * lineBet } : null;
+    const symbol = symbols[wilds];
+    const pay = PAYTABLE[symbol];
+    if (!pay) return wild;
+    let count = wilds + 1;
+    while (symbols[count] === symbol || symbols[count] === 'wild') count++;
+    if (count < 3) return wild;
+    const win = pay[count] * lineBet;
+    return wild && wild.win >= win ? wild : { symbol, count, win };
   }
 
   function evaluateGrid(grid, totalBet) {
@@ -96,25 +95,24 @@
     const lineBet = bet / LINES_COUNT;
     const lines = [];
     let lineWin = 0;
+    let miniWin = 0;
 
     LINES.forEach((rows, index) => {
-      const positions = [];
-      const symbols = rows.map((row, reel) => {
-        positions.push([reel, row]);
-        return grid[reel][row];
-      });
+      const symbols = rows.map((row, reel) => grid[reel][row]);
       const hit = evaluateLine(symbols, lineBet);
       if (hit) {
-        const entry = {
+        const mini = hit.symbol === 'crown' && hit.count === 5 && symbols.every((symbol) => symbol === 'crown');
+        const win = mini ? MINI_WIN_X * bet : hit.win;
+        lines.push({
+          ...hit,
           index,
           line: index + 1,
-          symbol: hit.symbol,
-          count: hit.count,
-          win: hit.win,
-          positions: positions.slice(0, hit.count),
-        };
-        lines.push(entry);
-        lineWin += hit.win;
+          win,
+          mini,
+          positions: rows.slice(0, hit.count).map((row, reel) => [reel, row]),
+        });
+        lineWin += win;
+        if (mini) miniWin += win;
       }
     });
 
@@ -133,6 +131,7 @@
       grid,
       lines,
       lineWin,
+      miniWin,
       scatter: { count: scatterCount, win: scatterWin, positions: scatterPositions },
       scatterWin,
       freeSpinsAward,
@@ -140,12 +139,58 @@
     };
   }
 
-  function spin(totalBet) {
+  function spin(totalBet, sticky) {
     const stops = STRIPS.map((strip) => Slots.rng.int(strip.length));
     const grid = gridFromStops(stops);
+    if (sticky) sticky.forEach((held, row) => {
+      if (held) grid[FREE_SPINS.stickyReel][row] = 'wild';
+    });
     const result = evaluateGrid(grid, totalBet);
     result.stops = stops;
     return result;
+  }
+
+  function createFreeSpins(bet, base) {
+    const rules = FREE_SPINS;
+    const state = {
+      remaining: base.freeSpinsAward,
+      played: 0,
+      retriggers: 0,
+      totalWon: 0,
+      sticky: Array(ROWS).fill(false),
+      get active() { return this.remaining > 0; },
+      get multiplier() { return rules.trail[Math.min(rules.trail.length - 1, Math.floor(this.played / rules.step))]; },
+    };
+    return {
+      state,
+      spin: () => spin(bet, state.sticky),
+      settle(result) {
+        const mult = state.multiplier;
+        const cap = Math.max(0, bet * MAX_WIN_X - base.win - state.totalWon);
+        const uncapped = (result.win - result.miniWin) * mult + result.miniWin;
+        const win = Math.min(uncapped, cap);
+        state.totalWon += win;
+        state.played++;
+        state.remaining--;
+        if (result.freeSpinsAward) {
+          state.remaining += rules.retrigger;
+          state.retriggers++;
+        }
+        result.grid[rules.stickyReel].forEach((symbol, row) => {
+          if (symbol === 'wild') state.sticky[row] = true;
+        });
+        return {
+          ...result,
+          win,
+          capped: win < uncapped,
+          multiplier: mult,
+          lineWin: (result.lineWin - result.miniWin) * mult + result.miniWin,
+          lines: result.lines.map((line) => line.mini ? line : { ...line, win: line.win * mult }),
+          scatterWin: result.scatterWin * mult,
+          scatter: { ...result.scatter, win: result.scatterWin * mult },
+        };
+      },
+    };
   }
 
   function round(v, digits) {
@@ -162,7 +207,6 @@
     let hits = 0;
     let triggers = 0;
     let maxWinX = 0;
-    let freeSpinsPlayed = 0;
 
     for (let i = 0; i < n; i++) {
       wagered += totalBet;
@@ -171,19 +215,11 @@
 
       if (base.freeSpinsAward) {
         triggers++;
-        let remaining = base.freeSpinsAward;
-        let guard = 0;
-        while (remaining > 0 && guard < 2000) {
-          remaining--;
-          guard++;
-          freeSpinsPlayed++;
-          const fs = spin(totalBet);
-          win += Math.min(fs.win * FREE_SPINS.multiplier, totalBet * MAX_WIN_X);
-          if (fs.freeSpinsAward) remaining += FREE_SPINS.retrigger;
-        }
+        const free = createFreeSpins(totalBet, base);
+        while (free.state.active) free.settle(free.spin());
+        win += free.state.totalWon;
       }
 
-      win = Math.min(win, totalBet * MAX_WIN_X);
       won += win;
       if (win > 0) hits++;
       if (win / totalBet > maxWinX) maxWinX = win / totalBet;
@@ -207,11 +243,13 @@
     BET_LEVELS,
     LINES_COUNT,
     MAX_WIN_X,
+    MINI_WIN_X,
     FREE_SPINS,
     gridFromStops,
     evaluateLine,
     evaluateGrid,
     spin,
+    createFreeSpins,
     simulate,
   };
   // Экспорт для отладки: Slots.simulate(100000)

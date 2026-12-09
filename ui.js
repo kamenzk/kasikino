@@ -23,7 +23,6 @@
   let handlers = {};
   let el = {};
   let overlays = [];
-  let lastFocus = null;
   let bannerTimer = 0;
   let countRaf = 0;
   let lastHistory = [];
@@ -48,6 +47,8 @@
     gambleVisible: false,
     history: [],
     stats: null,
+    missions: null,
+    achievements: {},
   };
 
   function call(name) {
@@ -58,16 +59,18 @@
 
   function cache() {
     const ids = [
-      'balance', 'soundBtn', 'settingsBtn', 'machine', 'fsBadge', 'fsCount', 'winLabel', 'winText',
+      'balance', 'soundBtn', 'settingsBtn', 'machine', 'fsBadge', 'fsCount', 'fsMultiplier', 'winLabel', 'winText',
       'paytableBtn', 'reels', 'winLines', 'betDown', 'betUp', 'betLine', 'betTotal', 'quickBets',
       'turboBtn', 'spinBtn', 'spinLabel', 'spinHint', 'autoBtn', 'autoLabel', 'autoPanel', 'gambleBtn',
       'dailyBtn', 'historyBtn', 'statsBtn', 'historyPanel', 'historyList', 'historyEmpty',
       'historyClose', 'toasts', 'particles', 'winBanner', 'winTier', 'winAmount', 'announcer',
       'paytableOverlay', 'paytableBody', 'statsOverlay', 'statsBody', 'settingsOverlay',
       'setVolume', 'setMute', 'setHum', 'setTurbo', 'setTheme', 'resetBtn', 'resetConfirm',
-      'resetCancel', 'resetConfirmBtn', 'gambleOverlay', 'gambleAmount', 'gambleSteps',
+      'resetCancel', 'resetConfirmBtn', 'gambleOverlay', 'gambleAmount', 'gambleSteps', 'gambleLimit',
       'gambleResult', 'gambleCollect', 'gambleCollectAmount', 'gambleClose', 'fsOverlay',
       'fsSummaryAmount', 'fsContinue',
+      'missionsBtn', 'missionsClose', 'missionsPanel', 'missionsList',
+      'achievementsBtn', 'achievementCount', 'achievementsList',
     ];
     ids.forEach((id) => {
       el[id] = document.getElementById(id);
@@ -82,38 +85,39 @@
 
   function openOverlay(id) {
     const ov = typeof id === 'string' ? document.getElementById(id) : id;
-    if (!ov || !ov.hidden) return;
+    if (!ov || ov.classList.contains('is-open')) return;
     if (ov._closeTimer) {
       clearTimeout(ov._closeTimer);
       ov._closeTimer = 0;
     }
-    if (!overlays.includes(ov)) overlays.push(ov);
+    ov._returnFocus = document.activeElement;
+    if (overlays.length) overlays[overlays.length - 1].inert = true;
+    overlays.push(ov);
+    ov.inert = false;
     ov.hidden = false;
     void ov.offsetWidth;
     ov.classList.add('is-open');
-    lastFocus = document.activeElement;
     document.body.style.overflow = 'hidden';
     const first = ov.querySelector('button:not([disabled]), input, select, [tabindex]:not([tabindex="-1"])');
     setTimeout(() => {
-      if (first && ov.classList.contains('is-open')) first.focus({ preventScroll: true });
+      if (first && !ov.inert && ov.classList.contains('is-open')) first.focus({ preventScroll: true });
     }, 70);
   }
 
   function closeOverlay(ov) {
-    if (!ov || ov.hidden) return;
+    if (!ov || !ov.classList.contains('is-open')) return;
+    const top = ov === overlays[overlays.length - 1];
     ov.classList.remove('is-open');
+    ov.inert = true;
     overlays = overlays.filter((o) => o !== ov);
     ov._closeTimer = setTimeout(() => {
       ov.hidden = true;
       ov._closeTimer = 0;
     }, 240);
     if (!overlays.length) document.body.style.overflow = '';
-    if (lastFocus && lastFocus.focus) {
-      try {
-        lastFocus.focus({ preventScroll: true });
-      } catch (e) {
-        /* ignore */
-      }
+    if (top) {
+      if (overlays.length) overlays[overlays.length - 1].inert = false;
+      ov._returnFocus?.focus({ preventScroll: true });
     }
   }
 
@@ -122,7 +126,7 @@
   }
 
   function closeAll() {
-    overlays.slice().forEach((ov) => closeOverlay(ov));
+    overlays.slice().reverse().forEach((ov) => closeOverlay(ov));
   }
 
   function topOverlayId() {
@@ -137,7 +141,7 @@
   /* ---------- Ripple ---------- */
 
   function ripple(button, event) {
-    if (!button || button.disabled) return;
+    if (!button || button.disabled || prefersReduce()) return;
     const rect = button.getBoundingClientRect();
     const size = Math.max(rect.width, rect.height) * 1.6;
     const span = document.createElement('span');
@@ -181,6 +185,10 @@
     if (!node) return;
     cancelAnimationFrame(countRaf);
     const target = Number(to) || 0;
+    if (prefersReduce()) {
+      node.textContent = fmt(target);
+      return;
+    }
     const start = performance.now();
     const dur = duration || 720;
     function frame(t) {
@@ -209,23 +217,22 @@
   function showWin(result, meta) {
     const m = meta || {};
     const win = Number(result.win) || 0;
-    const totalBet = Number(m.totalBet) || view.betTotal || 1;
-    const multiplier = win / totalBet;
-    el.winLabel.textContent = m.fs ? 'Выигрыш во фриспинах ×2' : 'Выигрыш';
+    el.winLabel.textContent = m.fs ? 'Фриспин ×' + result.multiplier : 'Выигрыш';
     countUp(el.winText, win, m.fs ? 520 : 760);
     popValue();
 
     el.winLines.innerHTML = '';
-    const lines = (result.lines || []).slice(0, 4);
-    lines.forEach((line, i) => {
+    const lines = result.lines.slice();
+    if (result.miniWin) lines.sort((a, b) => Number(b.mini) - Number(a.mini));
+    lines.slice(0, 4).forEach((line, i) => {
       const chip = document.createElement('span');
-      chip.className = 'line-chip';
+      chip.className = 'line-chip' + (line.mini ? ' line-chip--mini' : '');
       chip.style.animationDelay = i * 90 + 'ms';
       const dot = document.createElement('span');
       dot.className = 'line-chip__dot';
       chip.appendChild(dot);
       const label = document.createElement('span');
-      label.textContent = 'Л' + line.line + ' · ' + line.count + '× ' + (Slots.reels.LABELS[line.symbol] || line.symbol);
+      label.textContent = 'Л' + line.line + ' · ' + (line.mini ? 'MINI' : line.count + '× ' + Slots.reels.LABELS[line.symbol]);
       chip.appendChild(label);
       const amount = document.createElement('b');
       amount.textContent = '+' + fmt(line.win);
@@ -244,15 +251,21 @@
       chip.innerHTML = '<span class="line-chip__dot"></span><span>SCATTER ×' + result.scatter.count + '</span><b>+' + fmt(result.scatter.win) + '</b>';
       el.winLines.appendChild(chip);
     }
+    if (result.capped) {
+      const chip = document.createElement('span');
+      chip.className = 'line-chip line-chip--more';
+      chip.textContent = 'Лимит ×' + Slots.math.MAX_WIN_X + ' за серию';
+      el.winLines.appendChild(chip);
+    }
 
     if (Slots.reels) Slots.reels.highlight(result);
 
-    let said = (m.fs ? 'Фриспин. ' : '') + 'Выигрыш ' + fmt(win) + ' монет.';
+    let said = (m.fs ? 'Фриспин ×' + result.multiplier + '. ' : '') + (m.tier ? m.tier.label + '. ' : '') + 'Выигрыш ' + fmt(win) + ' монет.';
     if ((result.lines || []).length) said += ' Линий: ' + result.lines.length + '.';
     if (result.scatter && result.scatter.count >= 3) said += ' Скаттеров: ' + result.scatter.count + '.';
     announce(said);
 
-    const tier = Slots.bonus.tierFor(multiplier);
+    const tier = m.tier;
     if (tier) showBanner(tier, win);
     if (!prefersReduce()) {
       if (tier) burstParticles(tier.id, 40);
@@ -286,7 +299,7 @@
     const rect = el.reels.getBoundingClientRect();
     const originX = rect.left + rect.width / 2;
     const originY = rect.top + rect.height / 2;
-    const palette = tier === 'epic'
+    const palette = tier === 'mini' ? ['#9ed9ff', '#fff2c2', '#5aa8e8'] : tier === 'epic'
       ? ['#d8a7ff', '#f5c56b', '#7ef0d0', '#ffffff']
       : tier === 'mega'
         ? ['#7ef0d0', '#f5c56b', '#9b7cf6']
@@ -312,6 +325,7 @@
   }
 
   function clearWin() {
+    cancelAnimationFrame(countRaf);
     el.winLabel.textContent = 'Готов к вращению';
     el.winText.textContent = '';
     el.winLines.innerHTML = '';
@@ -365,13 +379,21 @@
     const fsOn = !!(fs && fs.active);
     el.machine.classList.toggle('machine--fs', fsOn);
     el.fsBadge.hidden = !fsOn;
-    if (fsOn) el.fsCount.textContent = String(fs.remaining);
+    if (fsOn) {
+      el.fsCount.textContent = String(fs.remaining);
+      el.fsMultiplier.textContent = '×' + fs.multiplier;
+    }
 
     setDaily(view.daily);
     el.gambleBtn.hidden = !view.gambleVisible;
     if (view.history) lastHistory = view.history;
     if (view.stats) lastStats = view.stats;
     if (!el.historyPanel.hidden) renderHistory();
+    if (!el.missionsPanel.hidden) renderMissions();
+    const total = Object.keys(Slots.progress.ACHIEVEMENTS).length;
+    el.achievementCount.textContent = 'Открыто: ' + Object.keys(view.achievements).length + ' из ' + total;
+    if (topOverlayId() === 'achievementsOverlay') renderAchievements();
+    if (topOverlayId() === 'statsOverlay') renderStats(lastStats);
   }
 
   function setDaily(daily) {
@@ -416,14 +438,43 @@
     });
   }
 
-  function toggleHistory(force) {
-    const open = force == null ? el.historyPanel.hidden : !!force;
-    el.historyPanel.hidden = !open;
-    el.historyBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  function togglePanel(button, panel, render, force) {
+    const open = force == null ? panel.hidden : !!force;
+    if (!open && panel.contains(document.activeElement)) button.focus({ preventScroll: true });
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
     if (open) {
-      renderHistory();
-      el.historyPanel.scrollIntoView({ behavior: prefersReduce() ? 'auto' : 'smooth', block: 'nearest' });
+      render();
+      panel.scrollIntoView({ behavior: prefersReduce() ? 'auto' : 'smooth', block: 'nearest' });
     }
+  }
+
+  function toggleHistory(force) {
+    togglePanel(el.historyBtn, el.historyPanel, renderHistory, force);
+  }
+
+  function toggleMissions(force) {
+    togglePanel(el.missionsBtn, el.missionsPanel, renderMissions, force);
+  }
+
+  function renderMissions() {
+    if (!view.missions) return;
+    el.missionsList.innerHTML = Object.entries(view.missions.progress).map(([id, n]) => {
+      const { label, goal, reward } = Slots.progress.MISSIONS[id];
+      const done = n >= goal;
+      return '<li class="progress-row"><span><b>' + label + '</b><small>' +
+        (done ? 'Награда получена' : fmt(n) + ' / ' + fmt(goal)) +
+        '</small></span><strong class="progress-row__status">+' + fmt(reward) + ' монет</strong></li>';
+    }).join('');
+  }
+
+  function renderAchievements() {
+    el.achievementsList.innerHTML = Object.entries(Slots.progress.ACHIEVEMENTS).map(([id, { label, hint }]) => {
+      const done = !!view.achievements[id];
+      return '<li class="progress-row"><span><b>' + label + '</b><small>' + hint +
+        '</small></span><strong class="progress-row__status' + (done ? '' : ' progress-row__status--locked') + '">' +
+        (done ? 'Открыто' : 'Закрыто') + '</strong></li>';
+    }).join('');
   }
 
   /* ---------- Paytable ---------- */
@@ -431,9 +482,12 @@
   function buildPaytable() {
     if (!el.paytableBody) return;
     const math = Slots.math;
-    const rows = ['seven', 'diamond', 'bell', 'bar', 'cherry', 'lemon', 'plum', 'wild'];
-    let html = '<div class="pay-head"><span>Символ</span><span></span><span>3 · 4 · 5</span></div>';
-    for (const sym of rows) {
+    const fs = math.FREE_SPINS;
+    let html = '<div class="pay-special pay-special--mini">' + Slots.reels.symbolMarkup('crown') +
+      '<span><b>MINI JACKPOT</b> · 5 корон без Wild на линии платят ×' + math.MINI_WIN_X +
+      ' общей ставки. Это выплата за саму линию, не доплата; множитель фриспинов на неё не действует.</span></div>' +
+      '<div class="pay-head"><span>Символ</span><span></span><span><i>3</i><i>4</i><i>5</i></span></div>';
+    for (const sym of math.PAY_SYMBOLS) {
       const pay = math.PAYTABLE[sym];
       html +=
         '<div class="pay-row">' +
@@ -445,10 +499,11 @@
     html +=
       '<div class="pay-special">' +
       Slots.reels.symbolMarkup('scatter') +
-      '<span><b>Scatter</b> платит от общей ставки: 3 → 2×, 4 → 10×, 5 → 50×. Три и больше также дают <b>10 фриспинов</b> с множителем ×2; повторный триггер в бонусе добавляет +5.</span>' +
+      '<span><b>Scatter</b> платит от общей ставки: ' + Object.entries(math.SCATTER_PAY).map(([n, x]) => n + ' → ×' + x).join(', ') +
+      '. Три и больше дают <b>' + fs.award + ' фриспинов</b>: 1–4 ×2, 5–8 ×3, с 9-го ×5. Wild на третьем барабане остаётся в своём ряду до конца бонуса. Повторные 3+ Scatter дают +' + fs.retrigger + ' фриспинов.</span>' +
       '</div>';
     html +=
-      '<p class="pay-lines"><b>Wild</b> заменяет любой символ, кроме scatter. Выплаты на линию указаны в ставках на линию; линия платит за непрерывную цепочку слева направо, минимум 3. <b>20 фиксированных линий.</b> Максимальный выигрыш ограничен 5000× общей ставки.</p>';
+      '<p class="pay-lines"><b>Wild</b> заменяет любой символ, кроме Scatter. Выплаты на линию указаны в ставках на линию; линия платит за непрерывную цепочку слева направо, минимум 3. <b>20 фиксированных линий.</b> Выигрыш за спин с его фриспинами и удвоениями ограничен ×' + math.MAX_WIN_X + ' общей ставки.</p>';
     el.paytableBody.innerHTML = html;
   }
 
@@ -461,6 +516,9 @@
       { label: 'Спины', value: fmt(stats.spins) },
       { label: 'Возврат (RTP)', value: fmtPct(rtp), tone: 'emerald' },
       { label: 'Лучший выигрыш', value: fmt(stats.bestWin), tone: 'gold' },
+      { label: 'Лучший множитель', value: '×' + (Math.round(stats.bestMultiplier * 100) / 100).toLocaleString('ru-RU'), tone: 'gold' },
+      { label: 'Фриспины сыграны', value: fmt(stats.freeSpins) },
+      { label: 'Джекпоты', value: fmt(stats.jackpots) },
       { label: 'Самый длинный минус', value: fmt(stats.longestLoss) },
       { label: 'Поставлено', value: fmt(stats.wagered) },
       { label: 'Выиграно', value: fmt(stats.won) },
@@ -477,6 +535,7 @@
   /* ---------- Gamble ---------- */
 
   function openGamble(amount, maxSteps) {
+    el.gambleLimit.textContent = String(maxSteps);
     el.gambleAmount.textContent = fmt(amount);
     el.gambleCollectAmount.textContent = fmt(amount);
     el.gambleResult.textContent = '';
@@ -548,6 +607,12 @@
     el.dailyBtn.addEventListener('click', () => call('onDaily'));
     el.historyBtn.addEventListener('click', () => toggleHistory());
     el.historyClose.addEventListener('click', () => toggleHistory(false));
+    el.missionsBtn.addEventListener('click', () => toggleMissions());
+    el.missionsClose.addEventListener('click', () => toggleMissions(false));
+    el.achievementsBtn.addEventListener('click', () => {
+      renderAchievements();
+      openOverlay('achievementsOverlay');
+    });
     el.statsBtn.addEventListener('click', () => {
       renderStats(lastStats);
       openOverlay('statsOverlay');
@@ -651,6 +716,7 @@
     hasOverlay,
     applyTheme,
     toggleHistory,
+    toggleMissions,
     renderHistory,
     renderStats,
     openGamble,

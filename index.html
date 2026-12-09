@@ -4,9 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b0a12">
+  <meta name="apple-mobile-web-app-title" content="Lumen Slots">
   <meta name="description" content="Lumen Slots — браузерный видеослот 5×3 на виртуальные монеты. Без реальных ставок и вывода.">
   <title>Lumen Slots — игра на виртуальные монеты</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23120f1e'/%3E%3Cpath d='M32 8c2 12 10 20 22 24-12 4-20 12-22 24-2-12-10-20-22-24 12-4 20-12 22-24z' fill='%23f5c56b'/%3E%3C/svg%3E">
+  <link rel="manifest" id="appManifest" data-href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -47,12 +50,17 @@
       Игра на виртуальные монеты. Без реальных ставок и вывода.
     </p>
 
+    <div class="update-banner glass" id="updateBanner" hidden>
+      <span id="updateStatus" role="status"></span>
+      <button class="ghost-btn ghost-btn--emerald" id="updateBtn" type="button">Обновить</button>
+    </div>
+
     <section class="machine glass" id="machine" aria-label="Игровой автомат">
       <div class="machine__head">
         <div class="fs-badge" id="fsBadge" hidden>
           <span class="fs-badge__dot" aria-hidden="true"></span>
           <span>ФРИСПИНЫ <b id="fsCount">10</b></span>
-          <span class="fs-badge__x">×2</span>
+          <span class="fs-badge__x" id="fsMultiplier">×2</span>
         </div>
         <div class="win-display">
           <span class="win-display__label" id="winLabel">Готов к вращению</span>
@@ -127,6 +135,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9 9 0 00-7.5 4"/><path d="M3 4v4h4M12 8v4l3 2"/></svg>
           История
         </button>
+        <button class="ghost-btn" id="missionsBtn" type="button" aria-expanded="false" aria-controls="missionsPanel">Задания</button>
         <button class="ghost-btn" id="statsBtn" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
           Статистика
@@ -145,10 +154,21 @@
       <p class="history__empty" id="historyEmpty">Пока ни одного спина.</p>
     </section>
 
+    <section class="history glass" id="missionsPanel" hidden aria-labelledby="missionsTitle">
+      <header class="history__head">
+        <h2 id="missionsTitle">Задания дня</h2>
+        <button class="icon-btn icon-btn--ghost" id="missionsClose" type="button" aria-label="Свернуть задания">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <ul class="progress-list" id="missionsList"></ul>
+      <p class="history__empty">Награды начисляются автоматически. Новые задания — в местную полночь.</p>
+    </section>
+
     <footer class="footer">
       <span>Виртуальные монеты · без покупок и вывода</span>
       <span class="footer__dot" aria-hidden="true"></span>
-      <span>v1.0</span>
+      <span>v2.0</span>
     </footer>
   </main>
 
@@ -229,8 +249,16 @@
             </select>
           </span>
         </label>
+        <div class="setting">
+          <span class="setting__text"><b>Достижения</b><small id="achievementCount"></small></span>
+          <button class="ghost-btn" id="achievementsBtn" type="button" aria-haspopup="dialog">Открыть</button>
+        </div>
+        <div class="setting" id="installRow" hidden>
+          <span class="setting__text"><b>Приложение</b><small id="installHint" hidden>Поделиться → На экран «Домой»</small></span>
+          <button class="ghost-btn ghost-btn--emerald" id="installBtn" type="button" hidden>Установить</button>
+        </div>
         <div class="setting setting--danger">
-          <span class="setting__text"><b>Сброс прогресса</b><small>Баланс, история и статистика вернутся к началу</small></span>
+          <span class="setting__text"><b>Сброс прогресса</b><small>Сбросятся баланс, история, статистика, задания и достижения</small></span>
           <span class="setting__control">
             <button class="danger-btn" id="resetBtn" type="button">Сбросить</button>
           </span>
@@ -246,6 +274,21 @@
     </section>
   </div>
 
+  <div class="overlay" id="achievementsOverlay" hidden>
+    <div class="overlay__backdrop" data-close></div>
+    <section class="sheet glass" role="dialog" aria-modal="true" aria-labelledby="achievementsTitle">
+      <header class="sheet__head">
+        <h2 id="achievementsTitle">Достижения</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Вернуться в настройки">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="sheet__body">
+        <ul class="progress-list" id="achievementsList"></ul>
+      </div>
+    </section>
+  </div>
+
   <!-- Gamble -->
   <div class="overlay" id="gambleOverlay" hidden>
     <div class="overlay__backdrop"></div>
@@ -257,7 +300,7 @@
         </button>
       </header>
       <div class="sheet__body">
-        <p class="gamble__hint">Угадай цвет карты. 50/50. До 5 удвоений.</p>
+        <p class="gamble__hint">Угадай цвет карты. 50/50. Удвоений доступно: <b id="gambleLimit">5</b>.</p>
         <div class="gamble__amount" id="gambleAmount">0</div>
         <div class="gamble__steps" id="gambleSteps" aria-label="Шаги удвоения"></div>
         <div class="gamble__result" id="gambleResult" aria-live="polite"></div>
@@ -295,12 +338,14 @@
   </div>
 
   <script src="rng.js"></script>
+  <script src="progress.js"></script>
   <script src="state.js"></script>
   <script src="math.js"></script>
   <script src="bonus.js"></script>
   <script src="audio.js"></script>
   <script src="reels.js"></script>
   <script src="ui.js"></script>
+  <script src="pwa.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

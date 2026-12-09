@@ -7,6 +7,7 @@
   const REELS = Slots.reels;
   const UI = Slots.ui;
   const BONUS = Slots.bonus;
+  const PROGRESS = Slots.progress;
   const SAVE = Slots.state;
   const DAY = 24 * 60 * 60 * 1000;
 
@@ -24,22 +25,24 @@
   let sound = saved.sound;
   let turbo = saved.turbo;
   let theme = saved.theme;
+  let missions = saved.missions;
+  let achievements = saved.achievements;
 
   let spinning = false;
   let autospins = 0;
   let free = null;
   let fsBet = 0;
-  let fsEventWon = 0;
   let gamble = null;
   let lastWin = 0;
+  let lastWinCap = 0;
+  let sessionSpins = 0;
 
   let autoTimer = 0;
   let fsTimer = 0;
-  let triggerTimer = 0;
 
   const betLine = () => MATH.BET_LEVELS[betIndex];
   const betTotal = () => betLine() * MATH.LINES_COUNT;
-  const fsActive = () => !!(free && free.active);
+  const canDouble = () => lastWin > 0 && lastWin * 2 <= lastWinCap;
 
   function persist() {
     SAVE.save({
@@ -52,12 +55,22 @@
       lastBonusAt,
       stats,
       history,
+      missions,
+      achievements,
     });
   }
 
+  function syncMissions() {
+    const date = PROGRESS.dayKey();
+    if (missions.date === date) return false;
+    missions = PROGRESS.createDay(date);
+    return true;
+  }
+
   function refresh() {
+    if (syncMissions()) persist();
     const fsState = free ? free.state : null;
-    const on = fsActive();
+    const on = !!free;
     const auto = autospins;
     const label = on ? (spinning ? '...' : 'ФРИСПИН') : auto > 0 ? 'СТОП' : 'SPIN';
     const hint = on ? 'осталось ' + (fsState ? fsState.remaining : 0) : auto > 0 ? String(auto) : spinning ? '...' : 'Space';
@@ -72,14 +85,17 @@
       spinLabel: label,
       spinHint: hint,
       spinDisabled: on || !!gamble || (spinning && auto === 0),
-      betLocked: spinning || on || auto > 0,
+      betLocked: spinning || on || auto > 0 || !!gamble,
       auto,
       fs: fsState,
       daily: dailyInfo(),
-      gambleVisible: lastWin > 0 && !spinning && !on && auto === 0 && !gamble,
+      gambleVisible: canDouble() && !spinning && !on && auto === 0 && !gamble,
       history,
       stats,
+      missions,
+      achievements,
     });
+    Slots.pwa?.setBusy(spinning || on || auto > 0 || !!gamble);
   }
 
   /* ---------- Бонус дня ---------- */
@@ -120,7 +136,7 @@
   /* ---------- Ставка ---------- */
 
   function setBetIndex(index, silent) {
-    if (spinning || fsActive() || autospins > 0) return;
+    if (spinning || free || autospins > 0 || gamble) return;
     const next = Math.max(0, Math.min(MATH.BET_LEVELS.length - 1, index));
     if (next === betIndex) return;
     betIndex = next;
@@ -138,7 +154,7 @@
       stopAutos();
       return;
     }
-    if (spinning || fsActive() || gamble) return;
+    if (spinning || free || gamble) return;
     if (balance < betTotal()) {
       UI.toast('Недостаточно монет для этой ставки', 'gold');
       return;
@@ -157,6 +173,7 @@
     }
     UI.clearWin();
     lastWin = 0;
+    lastWinCap = bet * MATH.MAX_WIN_X;
     balance -= bet;
     stats.spins += 1;
     stats.wagered += bet;
@@ -173,78 +190,70 @@
 
   function resolveSpin(result, bet, isFree) {
     spinning = false;
-
-    if (isFree && free) {
-      const mult = free.state.multiplier || MATH.FREE_SPINS.multiplier;
-      const cap = bet * MATH.MAX_WIN_X;
-      const allowed = Math.max(0, cap - fsEventWon);
-      const win = Math.min(result.win * mult, allowed);
-      fsEventWon += win;
-      free.credit(win);
-      balance += win;
-      stats.won += win;
-      stats.bestWin = Math.max(stats.bestWin, win);
-      history.push({ t: Date.now(), bet, win, x: win / bet, fs: true });
-      if (history.length > 20) history = history.slice(-20);
-
-      const display = Object.assign({}, result, {
-        win,
-        lines: result.lines.map((line) => Object.assign({}, line, { win: line.win * mult })),
-        scatter: Object.assign({}, result.scatter, { win: result.scatter.win * mult }),
-      });
-
-      if (result.freeSpinsAward) {
-        free.add(MATH.FREE_SPINS.retrigger);
-        UI.toast('Ретриггер: +5 фриспинов', 'gold');
-        AUDIO.bonus();
-      }
-      if (win > 0) {
-        AUDIO.win(win);
-        UI.showWin(display, { totalBet: bet, fs: true });
-      } else {
-        UI.clearWin();
-      }
-      free.consume();
-      persist();
-      refresh();
-      if (free.state.remaining > 0) scheduleFreeSpin(950);
-      else scheduleFinishFreeSpins(1250);
-      return;
+    if (isFree) {
+      result = free.settle(result);
+      stats.freeSpins++;
+      REELS.setSticky(free.state.sticky);
+    } else {
+      sessionSpins++;
+      lastWin = result.win;
+      stats.lossStreak = result.win > 0 ? 0 : stats.lossStreak + 1;
+      stats.longestLoss = Math.max(stats.longestLoss, stats.lossStreak);
     }
 
     const win = result.win;
+    const x = win / bet;
+    const tier = win > 0 ? BONUS.tierFor(x, result.miniWin > 0) : null;
+    const bonus = !isFree && result.freeSpinsAward > 0;
     balance += win;
-    lastWin = win;
     stats.won += win;
     stats.bestWin = Math.max(stats.bestWin, win);
-    if (win > 0) {
-      stats.lossStreak = 0;
-    } else {
-      stats.lossStreak += 1;
-      stats.longestLoss = Math.max(stats.longestLoss, stats.lossStreak);
+    stats.bestMultiplier = Math.max(stats.bestMultiplier, x);
+    if (tier) stats.jackpots++;
+    history.push({ t: Date.now(), bet, win, x, fs: isFree });
+    if (history.length > 20) history.shift();
+
+    syncMissions();
+    const reward = PROGRESS.advance(missions, result, isFree);
+    if (reward) {
+      balance += reward;
+      UI.toast('Награды за задания: +' + fmt(reward) + ' монет', 'gold');
     }
-    history.push({ t: Date.now(), bet, win, x: win / bet, fs: false });
-    if (history.length > 20) history = history.slice(-20);
+    const unlocked = PROGRESS.unlock(achievements, stats, missions, {
+      tier: tier?.id,
+      bonus,
+      sessionSpins,
+      maxBet: !isFree && betIndex === MATH.BET_LEVELS.length - 1,
+    });
+    if (unlocked.length) {
+      UI.toast('Достижения: ' + unlocked.map((id) => PROGRESS.ACHIEVEMENTS[id].label).join(', '), 'gold');
+    }
 
     if (win > 0) {
-      AUDIO.win(win);
-      UI.showWin(result, { totalBet: bet, fs: false });
+      if (tier) AUDIO.fanfare(tier.id);
+      else if (!result.freeSpinsAward) AUDIO.win(win);
+      UI.showWin(result, { fs: isFree, tier });
     } else {
       UI.clearWin();
       UI.announce('Без выигрыша.');
     }
+    if (bonus) beginFreeSpins(bet, result);
+    if (isFree && result.freeSpinsAward) {
+      UI.toast('Ретриггер: +' + MATH.FREE_SPINS.retrigger + ' фриспинов', 'gold');
+      AUDIO.bonus();
+    }
     persist();
     refresh();
 
-    if (result.freeSpinsAward) {
-      autospins = 0;
-      clearTimeout(autoTimer);
-      triggerTimer = setTimeout(() => beginFreeSpins(bet, win), 1000);
+    if (isFree) {
+      if (free.state.active) scheduleFreeSpin(950);
+      else scheduleFinishFreeSpins(1250);
       return;
     }
+    if (bonus) return;
 
     if (autospins > 0) {
-      if (win >= bet * 10) {
+      if (tier) {
         autospins = 0;
         UI.toast('Автоспины остановлены: крупный выигрыш');
         refresh();
@@ -290,7 +299,7 @@
   }
 
   function onAutoPick(n) {
-    if (spinning || fsActive() || gamble) return;
+    if (spinning || free || gamble) return;
     if (balance < betTotal()) {
       UI.toast('Недостаточно монет для автоспинов', 'gold');
       return;
@@ -302,26 +311,22 @@
 
   /* ---------- Фриспины ---------- */
 
-  function beginFreeSpins(bet, baseWin) {
+  function beginFreeSpins(bet, base) {
     autospins = 0;
     clearTimeout(autoTimer);
-    UI.closeAll();
-    free = BONUS.createFreeSpins();
-    free.start(MATH.FREE_SPINS.award);
+    free = MATH.createFreeSpins(bet, base);
     fsBet = bet;
-    fsEventWon = baseWin || 0;
+    lastWinCap -= base.win;
     AUDIO.bonus();
-    UI.toast('10 фриспинов · множитель ×2', 'gold');
-    persist();
-    refresh();
-    scheduleFreeSpin(1300);
+    UI.toast(free.state.remaining + ' фриспинов · множитель ×' + free.state.multiplier, 'gold');
+    scheduleFreeSpin(1500);
   }
 
   function scheduleFreeSpin(delay) {
     clearTimeout(fsTimer);
     fsTimer = setTimeout(function tick() {
       if (!free) return;
-      if (!free.active) {
+      if (!free.state.active) {
         finishFreeSpins();
         return;
       }
@@ -339,7 +344,7 @@
 
   function startFreeSpin() {
     if (!free) return;
-    if (!free.active) {
+    if (!free.state.active) {
       finishFreeSpins();
       return;
     }
@@ -347,7 +352,7 @@
     UI.clearWin();
     spinning = true;
     refresh();
-    const result = MATH.spin(fsBet);
+    const result = free.spin();
     REELS.spin(result.grid, {
       turbo,
       onReelStop: (i) => AUDIO.reelStop(i),
@@ -358,7 +363,7 @@
   function scheduleFinishFreeSpins(delay) {
     clearTimeout(fsTimer);
     fsTimer = setTimeout(() => {
-      if (free && !free.active) finishFreeSpins();
+      if (free && !free.state.active) finishFreeSpins();
     }, delay);
   }
 
@@ -366,6 +371,7 @@
     if (!free) return;
     const total = free.state.totalWon;
     free = null;
+    REELS.setSticky([]);
     spinning = false;
     lastWin = total;
     UI.clearWin();
@@ -384,8 +390,9 @@
   /* ---------- Гэмбл ---------- */
 
   function onGamble() {
-    if (lastWin <= 0 || spinning || fsActive() || autospins > 0 || gamble) return;
-    gamble = BONUS.createGamble(lastWin);
+    if (!canDouble() || spinning || free || autospins > 0 || gamble) return;
+    const steps = Math.min(5, Math.floor(Math.log2(lastWinCap / lastWin)));
+    gamble = BONUS.createGamble(lastWin, steps);
     AUDIO.unlock();
     AUDIO.click();
     UI.openGamble(lastWin, gamble.maxSteps);
@@ -474,7 +481,6 @@
     }
     clearTimeout(autoTimer);
     clearTimeout(fsTimer);
-    clearTimeout(triggerTimer);
     const fresh = SAVE.reset();
     balance = fresh.balance;
     betIndex = fresh.betIndex;
@@ -484,14 +490,19 @@
     sound = fresh.sound;
     turbo = fresh.turbo;
     theme = fresh.theme;
+    missions = fresh.missions;
+    achievements = fresh.achievements;
+    sessionSpins = 0;
     autospins = 0;
     free = null;
+    REELS.setSticky([]);
     gamble = null;
     lastWin = 0;
     UI.applyTheme(theme);
     applySound();
     UI.closeAll();
     UI.toggleHistory(false);
+    UI.toggleMissions(false);
     UI.toast('Прогресс сброшен');
     persist();
     refresh();
@@ -511,6 +522,7 @@
     if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
     if (UI.hasOverlay()) return;
     if (e.code === 'Space' || e.key === ' ') {
+      if (tag === 'button') return;
       e.preventDefault();
       onSpin();
       return;
@@ -585,8 +597,14 @@
   window.addEventListener('keydown', () => AUDIO.unlock(), { once: true });
 
   setInterval(() => {
-    if (balance < 500) UI.setDaily(dailyInfo());
+    if (syncMissions()) {
+      persist();
+      refresh();
+    } else if (balance < 500) UI.setDaily(dailyInfo());
   }, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+  });
 
   Slots.app = {
     spin: onSpin,

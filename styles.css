@@ -13,6 +13,7 @@
   --gold-strong: #e3a93e;
   --emerald: #2dd4a7;
   --violet: #9b7cf6;
+  --mini: #9ed9ff;
   --rose: #fb7185;
   --danger: #f87171;
   --glass-a: rgba(32, 27, 51, 0.72);
@@ -43,6 +44,7 @@
   --gold-strong: #9a620d;
   --emerald: #0f8a68;
   --violet: #6d4ed8;
+  --mini: #126397;
   --rose: #d94b64;
   --danger: #c2414a;
   --glass-a: rgba(255, 255, 255, 0.8);
@@ -192,7 +194,7 @@ button:disabled {
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
-  padding: 10px 12px calc(18px + env(safe-area-inset-bottom));
+  padding: calc(10px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -344,6 +346,17 @@ button:disabled {
   height: 13px;
   flex: none;
   color: var(--emerald);
+}
+
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  border-radius: 14px;
 }
 
 /* ---------- Machine ---------- */
@@ -532,6 +545,22 @@ button:disabled {
   will-change: transform;
 }
 
+.reel__locks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  pointer-events: none;
+}
+
+.reel.is-spinning .reel__locks { display: block; }
+
+.reel__locks .cell {
+  position: absolute;
+  width: 100%;
+  background: var(--reel-bg-b);
+}
+
 .cell {
   position: relative;
   height: var(--cell-h, 62px);
@@ -590,6 +619,20 @@ button:disabled {
   background: radial-gradient(circle at 50% 55%, rgba(45, 212, 167, 0.55), rgba(45, 212, 167, 0.1) 60%, transparent 74%);
 }
 
+.cell--sticky::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--violet);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.cell--mini .cell__glow {
+  opacity: 1;
+  background: radial-gradient(circle, rgba(90, 168, 232, 0.72), transparent 74%);
+}
+
 @keyframes win-pulse {
   0%,
   100% {
@@ -622,7 +665,7 @@ button:disabled {
   opacity: 1;
 }
 
-.reel.is-spinning .cell {
+.reel.is-spinning .reel__strip .cell {
   opacity: 0.82;
 }
 
@@ -686,6 +729,12 @@ button:disabled {
   color: var(--muted);
   border-color: var(--stroke);
   background: rgba(255, 255, 255, 0.04);
+}
+
+.line-chip--mini {
+  color: var(--mini);
+  border-color: var(--mini);
+  background: rgba(90, 168, 232, 0.12);
 }
 
 @keyframes chip-in {
@@ -1052,6 +1101,34 @@ button:disabled {
   color: var(--faint);
 }
 
+.progress-list {
+  list-style: none;
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.progress-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+.progress-row small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.progress-row__status { color: var(--emerald); font-size: 11px; }
+.progress-row__status--locked { color: var(--muted); }
+
 /* ---------- Footer ---------- */
 
 .footer {
@@ -1108,6 +1185,10 @@ button:disabled {
 
 .win-banner[data-tier="epic"] {
   --tier: #d8a7ff;
+}
+
+.win-banner[data-tier="mini"] {
+  --tier: #9ed9ff;
 }
 
 .win-banner__tier {
@@ -1242,12 +1323,14 @@ button:disabled {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 12px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
   background: rgba(6, 4, 12, 0.58);
   opacity: 0;
   transition: opacity 0.22s ease;
   overflow: hidden;
 }
+
+.overlay__backdrop { position: absolute; inset: 0; }
 
 .overlay.is-open {
   opacity: 1;
@@ -1348,6 +1431,8 @@ button:disabled {
   text-align: center;
 }
 
+.pay-head i { font-style: normal; }
+
 .pay-row {
   padding: 5px 2px;
   border-top: 1px solid var(--stroke);
@@ -1413,6 +1498,14 @@ button:disabled {
 .pay-special b {
   color: var(--gold);
 }
+
+.pay-special--mini {
+  margin: 0 0 8px;
+  border-color: var(--mini);
+  background: rgba(90, 168, 232, 0.1);
+}
+
+.pay-special--mini b { color: var(--mini); }
 
 .pay-lines {
   margin-top: 12px;
@@ -1843,7 +1936,7 @@ input[type="range"] {
 
 @media (min-width: 720px) {
   .app {
-    padding-top: 18px;
+    padding-top: calc(18px + env(safe-area-inset-top));
     padding-bottom: 24px;
   }
 

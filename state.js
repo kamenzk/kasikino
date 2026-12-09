@@ -1,10 +1,11 @@
-/* state.js — сохранение в localStorage, version = 1.
+/* state.js — сохранение в localStorage, version = 2.
    Битый или старый сейв никогда не ломает игру: поля проверяются и заменяются дефолтами. */
 (function () {
   'use strict';
   const Slots = (window.Slots = window.Slots || {});
-  const KEY = 'slots.save.v1';
-  const VERSION = 1;
+  const KEY = 'slots.save.v2';
+  const LEGACY_KEY = 'slots.save.v1';
+  const VERSION = 2;
 
   const defaults = () => ({
     version: VERSION,
@@ -21,12 +22,17 @@
       bestWin: 0,
       longestLoss: 0,
       lossStreak: 0,
+      freeSpins: 0,
+      jackpots: 0,
+      bestMultiplier: 0,
     },
     history: [],
+    missions: Slots.progress.createDay(),
+    achievements: {},
   });
 
   function num(value, fallback, min, max) {
-    const n = typeof value === 'number' ? value : Number(value);
+    const n = typeof value === 'string' && value.trim() ? Number(value) : value;
     if (!Number.isFinite(n)) return fallback;
     return Math.min(max, Math.max(min, n));
   }
@@ -55,10 +61,13 @@
 
   function sanitize(raw) {
     const d = defaults();
-    if (!raw || typeof raw !== 'object') return d;
-    // Сейв другой версии: не падаем, берём совместимые поля, остальное — дефолты.
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return d;
     const s = raw.sound && typeof raw.sound === 'object' ? raw.sound : {};
     const st = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+    const achievements = {};
+    for (const id of Object.keys(Slots.progress.ACHIEVEMENTS)) {
+      if (raw.achievements?.[id] === true) achievements[id] = true;
+    }
     return {
       version: VERSION,
       balance: num(raw.balance, d.balance, 0, 1e12),
@@ -78,16 +87,28 @@
         bestWin: num(st.bestWin, 0, 0, 1e15),
         longestLoss: int(st.longestLoss, 0, 0, 1e12),
         lossStreak: int(st.lossStreak, 0, 0, 1e12),
+        freeSpins: int(st.freeSpins, 0, 0, 1e12),
+        jackpots: int(st.jackpots, 0, 0, 1e12),
+        bestMultiplier: num(st.bestMultiplier, 0, 0, 5000),
       },
       history: sanitizeHistory(raw.history),
+      missions: Slots.progress.createDay(raw.missions?.date, raw.missions?.progress),
+      achievements,
     };
   }
 
   function load() {
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return defaults();
-      return sanitize(JSON.parse(raw));
+      if (raw !== null) {
+        const data = JSON.parse(raw);
+        return data?.version === VERSION ? sanitize(data) : defaults();
+      }
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY));
+      if (legacy?.version !== 1) return defaults();
+      const migrated = sanitize(legacy);
+      save(migrated);
+      return migrated;
     } catch (err) {
       return defaults();
     }
@@ -106,6 +127,7 @@
   function reset() {
     try {
       localStorage.removeItem(KEY);
+      localStorage.removeItem(LEGACY_KEY);
     } catch (err) {
       /* ignore */
     }

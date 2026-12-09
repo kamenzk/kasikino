@@ -5,18 +5,22 @@
   const Slots = (window.Slots = window.Slots || {});
 
   const LABELS = {
+    crown: 'Корона',
     seven: 'Семь',
     diamond: 'Алмаз',
     bell: 'Колокол',
     bar: 'Бар',
     cherry: 'Вишня',
     lemon: 'Лимон',
+    clover: 'Клевер',
     plum: 'Слива',
     wild: 'Wild',
     scatter: 'Scatter',
   };
 
   const SVG = {
+    crown:
+      '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M9 20l14 10L32 11l9 19 14-10-6 28H15z" fill="#ffc758"/><path d="M9 20l14 10L32 11v28H13z" fill="#ffe6a2"/><rect x="14" y="45" width="36" height="8" rx="3" fill="#d78424"/><path d="M32 30l5 6-5 6-5-6z" fill="#c6539c"/><g fill="#fff1ba"><circle cx="9" cy="19" r="3"/><circle cx="32" cy="11" r="3"/><circle cx="55" cy="19" r="3"/></g></svg>',
     seven:
       '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M13 11h40L30 55H19l19-34H13z" fill="#f6c453"/><path d="M13 11h40l-3 7H16z" fill="#fff" opacity=".4"/><path d="M34 20h15L30 55h-6z" fill="#c98a1e" opacity=".4"/></svg>',
     diamond:
@@ -29,6 +33,8 @@
       '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M31 15c-3 9-9 13-9 21M31 15c3 8 11 13 11 23" stroke="#4ade80" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M31 15c-1-5 4-9 10-8" stroke="#22c55e" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="20" cy="43" r="11" fill="#fb7185"/><circle cx="44" cy="45" r="11" fill="#f43f5e"/><circle cx="16" cy="39" r="3.4" fill="#fff" opacity=".45"/><circle cx="40" cy="41" r="3.4" fill="#fff" opacity=".38"/></svg>',
     lemon:
       '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="30" cy="37" rx="20" ry="13" transform="rotate(-16 30 37)" fill="#fde047"/><ellipse cx="28" cy="33" rx="11" ry="5" transform="rotate(-16 28 33)" fill="#fef9c3" opacity=".65"/><path d="M45 21c6-5 13-3 14 2-5 1-9 3-11 7z" fill="#4ade80"/><path d="M16 27l4 5" stroke="#a16207" stroke-width="2.5" stroke-linecap="round" opacity=".5"/></svg>',
+    clover:
+      '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M33 33c6 11 3 19-5 25" fill="none" stroke="#86efac" stroke-width="4" stroke-linecap="round"/><path d="M31 31C11 25 14 7 25 10c4-5 15-4 15 5 9-3 15 4 13 11 6 8-1 17-11 13 3 13-13 17-17 6-9 5-19-2-15-10 0-7 11-11 21-4z" fill="#22c55e"/><path d="M24 17c-4 2-3 7 2 10m18-6c3 0 4 3 2 5M17 36c2-2 5-2 9-2m16 10c-1 3-4 4-6 2" fill="none" stroke="#bbf7d0" stroke-width="3" stroke-linecap="round"/></svg>',
     plum:
       '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="39" r="18" fill="#a855f7"/><ellipse cx="25" cy="32" rx="6" ry="4" transform="rotate(-30 25 32)" fill="#fff" opacity=".32"/><path d="M32 23c1-7 6-11 13-11-1 8-6 12-13 11z" fill="#34d399"/><path d="M32 23c-2-6-7-9-12-8 1 7 5 10 12 8z" fill="#10b981"/><path d="M32 23v-7" stroke="#065f46" stroke-width="2" stroke-linecap="round"/></svg>',
     wild:
@@ -38,12 +44,14 @@
   };
 
   const SPIN_CELLS = 12;
+  const STICKY_REEL = Slots.math.FREE_SPINS.stickyReel;
   let root = null;
   let reels = [];
   let cellH = 64;
   let rafId = 0;
   let spinning = false;
   let currentGrid = null;
+  let sticky = [];
 
   function prefersReduce() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -78,17 +86,41 @@
       const strip = document.createElement('div');
       strip.className = 'reel__strip';
       reel.appendChild(strip);
+      const locks = i === STICKY_REEL ? document.createElement('div') : null;
+      if (locks) {
+        locks.className = 'reel__locks';
+        locks.setAttribute('aria-hidden', 'true');
+        reel.appendChild(locks);
+      }
       root.appendChild(reel);
-      reels.push({ el: reel, strip, stopped: true, start: 0, duration: 0, target: 0, result: null, timeout: 0 });
+      reels.push({ el: reel, strip, locks, stopped: true, start: 0, duration: 0, target: 0, result: null, timeout: 0 });
     }
     measure();
     setGrid([
-      ['plum', 'lemon', 'cherry'],
+      ['plum', 'clover', 'cherry'],
       ['bell', 'seven', 'bar'],
       ['diamond', 'cherry', 'plum'],
       ['lemon', 'wild', 'bell'],
-      ['bar', 'diamond', 'seven'],
+      ['bar', 'crown', 'seven'],
     ]);
+  }
+
+  function markSticky(reel) {
+    if (!reel.locks) return;
+    Array.from(reel.strip.children).forEach((cell, row) => {
+      cell.classList.toggle('cell--sticky', !!sticky[row]);
+      const symbol = cell.querySelector('.symbol--wild');
+      if (symbol) symbol.setAttribute('aria-label', sticky[row] ? 'Закреплённый Wild' : LABELS.wild);
+    });
+  }
+
+  function setSticky(rows) {
+    sticky = rows.slice();
+    const reel = reels[STICKY_REEL];
+    reel.locks.innerHTML = sticky.map((held, row) => held
+      ? '<div class="cell cell--sticky" style="top:calc(var(--cell-h) * ' + row + ')">' + symbolMarkup('wild') + '</div>'
+      : '').join('');
+    markSticky(reel);
   }
 
   function setReel(index, symbols) {
@@ -98,6 +130,7 @@
     r.strip.innerHTML = symbols.map(cellMarkup).join('');
     r.stopped = true;
     r.el.classList.remove('is-spinning', 'is-settling');
+    markSticky(r);
   }
 
   function setGrid(grid) {
@@ -115,11 +148,17 @@
     opts = opts || {};
     if (rafId) cancelAnimationFrame(rafId);
     measure();
+    if (prefersReduce()) {
+      spinning = false;
+      setGrid(grid);
+      if (opts.onReelStop) opts.onReelStop(4);
+      if (opts.onComplete) opts.onComplete();
+      return;
+    }
     spinning = true;
-    const reduce = prefersReduce();
     const turbo = !!opts.turbo;
-    const base = reduce ? 300 : turbo ? 760 : 1450;
-    const stagger = reduce ? 60 : turbo ? 80 : 165;
+    const base = turbo ? 760 : 1450;
+    const stagger = turbo ? 80 : 165;
     const now = performance.now();
 
     reels.forEach((r, i) => {
@@ -138,7 +177,7 @@
       r.el.classList.remove('is-settling');
       r.stopped = false;
       r.start = now;
-      r.duration = base + i * stagger + (i === 4 && !reduce ? 220 : 0);
+      r.duration = base + i * stagger + (i === 4 ? 220 : 0);
       r.target = (prev.length + SPIN_CELLS) * cellH;
       r.result = result;
     });
@@ -153,7 +192,7 @@
         if (p >= 1) {
           r.stopped = true;
           r.el.classList.remove('is-spinning');
-          if (!reduce) {
+          if (!r.locks || !sticky.some(Boolean)) {
             r.el.classList.add('is-settling');
             r.timeout = setTimeout(() => {
               r.el.classList.remove('is-settling');
@@ -162,6 +201,7 @@
           }
           r.strip.innerHTML = r.result.map(cellMarkup).join('');
           r.strip.style.transform = 'translate3d(0,0,0)';
+          markSticky(r);
           if (opts.onReelStop) opts.onReelStop(i);
         }
       }
@@ -181,7 +221,7 @@
   function clearHighlight() {
     for (const r of reels) {
       for (const cell of r.strip.children) {
-        cell.classList.remove('cell--win', 'cell--win-stack', 'cell--scatter');
+        cell.classList.remove('cell--win', 'cell--win-stack', 'cell--scatter', 'cell--mini');
       }
     }
   }
@@ -194,6 +234,7 @@
       for (const pos of line.positions) {
         const key = pos[0] + ':' + pos[1];
         counts.set(key, (counts.get(key) || 0) + 1);
+        if (line.mini) reels[pos[0]]?.strip.children[pos[1]]?.classList.add('cell--mini');
       }
     }
     for (const entry of counts) {
@@ -222,6 +263,7 @@
     init,
     spin,
     setGrid,
+    setSticky,
     highlight,
     clearHighlight,
     measure,
